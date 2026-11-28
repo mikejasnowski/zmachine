@@ -39,8 +39,8 @@ impl ZMachine{
 
         // Read and construct header, memory and initial PC
 
-        let header = Header::new();
-        header.header_from_file(self.story_file.clone());
+        let header = Header::new().header_from_file(self.story_file.clone()).unwrap();
+        // header.header_from_file(self.story_file.clone());
 
         println!("Story file loaded: {}", self.story_file);
 
@@ -94,22 +94,16 @@ impl ZMachine{
         Header::default()
     }
 
-    // pub fn from_reader<R: Read>(mut reader: R) -> io::Result<Header> {
-    //     let mut version_buf = [0u8, 1];
-    //     reader.read_exact(&mut version_buf)?;
-
-    //     Ok(Header {
-    //         version: version_buf[0],
-    //     })
-    // }
-    pub fn header_from_file(self, story_file: String) -> std::io::Result<()> {
+    // TODO: Needs FileNotFound handling
+    // TODO: Needs to Return the actual result
+    pub fn header_from_file(self, story_file: String) -> std::io::Result<Header> {
         let mut file = File::open(story_file.to_string())?;
         let mut buffer = [0u8; mem::size_of::<Header>()];
         file.read_exact(&mut buffer)?;
 
         let record: Header = bytemuck::cast(buffer);
-        println!("Header: {:?}", record);
-        Ok(())
+        println!("{:?}", record);
+        Ok(record)
     }
  }
 
@@ -121,6 +115,13 @@ mod tests {
     fn header_size() {
         // 64 is expected size
         assert_eq!(mem::size_of::<Header>(), 64);
+    }
+
+    #[test]
+    fn story_version() {
+        let zm = ZMachine::new("./resources/HelloWorld.z8".to_string());
+        let mem = zm.load_story();
+        assert_eq!(mem.header.version, 8);
     }
 }
 
