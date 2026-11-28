@@ -2,39 +2,49 @@
  * Main machine structure
  */
 
-use std::fs;
+use std::io::{Read};
+use std::fs::{File};
 use std::mem;
+
+use bytemuck::{Pod, Zeroable};
 
 
 pub struct ZMachine {
     story_file: String,
     memory: Memory,
+    processor: Processor,
     pc: PC,
 }
 
 impl ZMachine{
     pub fn new(story_file: String) -> ZMachine {
-        let memory = Memory::new();
+        // Initialize with empties for now
+        let memory = Memory::default();
         let pc = PC::new();
-        ZMachine{story_file, memory, pc}
+        let processor = Processor::new();
+        ZMachine{story_file, memory, processor, pc}
+    }
+
+    pub fn run_story(&mut self) {
+        // Load memory
+        self.memory = self.load_story();
     }
 
     /*
     * Loads a story file into memory
     */
-    pub fn load_story(&self) {
+    pub fn load_story(&self) -> Memory {
+
         println!("Loading Story: {}", self.story_file);
 
-        //** Do something here with core
-        let bytes: Vec<u8> = fs::read(self.story_file.clone()).unwrap();
+        // Read and construct header, memory and initial PC
 
-        // println!("Read {} bytes", bytes.len());
-        // println!("Version: {:?}",bytes.get(0));
-        for hb in 0..64 {
-            println!("Byte {:x} = {:?}",hb, bytes.get(hb));
-        }
+        let header = Header::new();
+        header.header_from_file(self.story_file.clone());
 
         println!("Story file loaded: {}", self.story_file);
+
+        Memory{ header }
     }
 }
 
@@ -43,7 +53,8 @@ impl ZMachine{
  **/
 
  // .z(x) files 64 bytes
- #[derive(Default)]
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, Pod, Zeroable)]
  pub struct Header {
     version: u8, // 1 byte
     flags1: [u8; 3], // 3 bytes
@@ -82,6 +93,24 @@ impl ZMachine{
         // defaults for now
         Header::default()
     }
+
+    // pub fn from_reader<R: Read>(mut reader: R) -> io::Result<Header> {
+    //     let mut version_buf = [0u8, 1];
+    //     reader.read_exact(&mut version_buf)?;
+
+    //     Ok(Header {
+    //         version: version_buf[0],
+    //     })
+    // }
+    pub fn header_from_file(self, story_file: String) -> std::io::Result<()> {
+        let mut file = File::open(story_file.to_string())?;
+        let mut buffer = [0u8; mem::size_of::<Header>()];
+        file.read_exact(&mut buffer)?;
+
+        let record: Header = bytemuck::cast(buffer);
+        println!("Header: {:?}", record);
+        Ok(())
+    }
  }
 
  #[cfg(test)]
@@ -96,12 +125,15 @@ mod tests {
 }
 
 // Holds story file including: global variables, object tree, current routine and additional
+#[derive(Default)]
 pub struct Memory {
+    header: Header,
 }
 
 impl Memory {
-    pub fn new() -> Memory {
+    pub fn new(header: Header) -> Memory {
         Memory {
+            header
         }
     }
 }
