@@ -9,25 +9,33 @@ use std::mem;
 use bytemuck::{Pod, Zeroable};
 
 
+/**
+ * numbers: A byte (8 bits), a word (2 bytes, 16 bits)<--first byte is most significant
+ *
+ **/
 pub struct ZMachine {
     story_file: String,
     memory: Memory,
     processor: Processor,
-    pc: PC,
+    pc: PC, // Needs to resolve to x6 in header where main routine and initial PC are stored
+    global_variables: GlobalVariables,
 }
 
 impl ZMachine{
     pub fn new(story_file: String) -> ZMachine {
         // Initialize with empties for now
         let memory = Memory::default();
-        let pc = PC::new();
-        let processor = Processor::new();
-        ZMachine{story_file, memory, processor, pc}
+        let pc = PC::default();
+        let processor = Processor::default();
+        let global_variables = GlobalVariables::default();
+        ZMachine{story_file, memory, processor, pc, global_variables}
     }
 
     pub fn run_story(&mut self) {
         // Load memory
         self.memory = self.load_story();
+        // Load initial PC
+        self.pc = PC::new(self.memory.header.initial_pc);
     }
 
     /*
@@ -58,33 +66,33 @@ impl ZMachine{
  pub struct Header {
     version: u8, // 1 byte
     flags1: [u8; 3], // 3 bytes
-    base_hi_mem : [u8; 2],
-    initial_pc: [u8; 2],
-    dict_location: [u8; 2],
-    obj_table_location: [u8; 2],
-    global_var_table_location: [u8; 2],
-    base_static_mem: [u8; 2],
+    base_hi_mem : u16,
+    initial_pc: u16,
+    dict_location: u16,
+    obj_table_location: u16,
+    global_var_table_location: u16,
+    base_static_mem: u16,
     flags2: [u8; 10],
-    abbrev_table_location: [u8; 2],
-    length_of_file: [u8; 2], // length of story file
-    checksum: [u8; 2],
-    interpreter_num: [u8; 1],
-    interpreter_version: [u8; 1],
+    abbrev_table_location: u16,
+    length_of_file: u16, // length of story file
+    checksum: u16,
+    interpreter_num: u8,
+    interpreter_version: u8,
     screen_height: u8,
     screen_width: u8,
-    screen_width_units: [u8; 2],
-    screen_height_unites: [u8; 2],
+    screen_width_units: u16,
+    screen_height_unites: u16,
     font_width_units: u8,
     font_height_units: u8,
-    routine_offsets: [u8; 2],
-    static_string_offsets: [u8; 2],
+    routine_offsets: u16,
+    static_string_offsets: u16,
     default_background_color: u8,
     default_foreground_color: u8,
-    addr_terminating_char_table: [u8; 2],
-    total_width_pixels: [u8; 2],
-    standard_revision: [u8; 2],
-    alphabet_table_addr: [u8; 2],
-    header_ext_table_addr: [u8; 2],
+    addr_terminating_char_table: u16,
+    total_width_pixels: u16,
+    standard_revision: u16,
+    alphabet_table_addr: u16,
+    header_ext_table_addr: u16,
     unused: [u8; 6]
  }
 
@@ -123,12 +131,20 @@ mod tests {
         let mem = zm.load_story();
         assert_eq!(mem.header.version, 8);
     }
+
+    #[test]
+    fn initial_pc(){
+        let zm = ZMachine::new("./resources/HelloWorld.z8".to_string());
+        let mem = zm.load_story();
+        assert_eq!(mem.header.initial_pc, 47505);
+    }
 }
 
 // Holds story file including: global variables, object tree, current routine and additional
 #[derive(Default)]
 pub struct Memory {
     header: Header,
+    //@TODO - Need rest of memory
 }
 
 impl Memory {
@@ -141,6 +157,7 @@ impl Memory {
 
 // Routine last executed
 // Not stored in memory
+#[derive(Default)]
 pub struct Stack {
 
 }
@@ -156,6 +173,7 @@ impl Stack {
 // Temporary storage
 //
 // Interacts with PC and Memory
+#[derive(Default)]
 pub struct Processor {
 
 }
@@ -168,12 +186,27 @@ impl Processor {
 
 // Program Counter, interactions with Memory
 // Not stored in memory
+#[derive(Default)]
 pub struct PC {
-
+    value: u16,
 }
 
 impl PC {
-    pub fn new() -> PC {
-        PC {}
+    pub fn new(value: u16) -> PC {
+        PC {
+            value
+        }
+    }
+}
+
+// Global variable table
+#[derive(Default)]
+pub struct GlobalVariables {
+
+}
+
+impl GlobalVariables {
+    pub fn new() -> GlobalVariables {
+        GlobalVariables {}
     }
 }
